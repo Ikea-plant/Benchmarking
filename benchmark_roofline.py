@@ -81,7 +81,8 @@ def time_torch_layer(module, inp, device, warmup=15, iters=50):
 
 def time_coreml_layer(module, inp, warmup=10, iters=30):
     module = module.cpu().eval()
-    traced = torch.jit.trace(module, inp.cpu())
+    with torch.no_grad():
+        traced = torch.jit.trace(module, inp.cpu())
     mlmodel = ct.convert(
         traced,
         inputs=[ct.TensorType(name="input", shape=inp.shape)],
@@ -116,13 +117,13 @@ def main():
         feat_attn = model.attn_out(feat_tokens)
         feat_up = torch.relu(model.ffn_up(feat_attn))
 
-    layer_specs = [
-        ("patch_conv", model.patch_conv, img, feat_tokens.transpose(1, 2).reshape(batch_size, embed_dim, 14, 14), model.patch_conv.weight.numel()),
-        ("qkv_proj", model.qkv_proj, feat_tokens, model.qkv_proj(feat_tokens), model.qkv_proj.weight.numel()),
-        ("attn_out", model.attn_out, feat_tokens, feat_attn, model.attn_out.weight.numel()),
-        ("ffn_up", model.ffn_up, feat_attn, model.ffn_up(feat_attn), model.ffn_up.weight.numel()),
-        ("ffn_down", model.ffn_down, feat_up, model.ffn_down(feat_up), model.ffn_down.weight.numel()),
-    ]
+        layer_specs = [
+            ("patch_conv", model.patch_conv, img, feat_tokens.transpose(1, 2).reshape(batch_size, embed_dim, 14, 14), model.patch_conv.weight.numel()),
+            ("qkv_proj", model.qkv_proj, feat_tokens, model.qkv_proj(feat_tokens), model.qkv_proj.weight.numel()),
+            ("attn_out", model.attn_out, feat_tokens, feat_attn, model.attn_out.weight.numel()),
+            ("ffn_up", model.ffn_up, feat_attn, model.ffn_up(feat_attn), model.ffn_up.weight.numel()),
+            ("ffn_down", model.ffn_down, feat_up, model.ffn_down(feat_up), model.ffn_down.weight.numel()),
+        ]
 
     backends = ["cpu"]
     if torch.backends.mps.is_available():
